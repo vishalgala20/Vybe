@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vybe - Roommate Matching</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom Scrollbar for sleekness */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #e5e7eb;
+            border-radius: 4px;
+        }
+        
+        /* Smooth transition for card swiping */
+        .profile-card {
+            transition: transform 0.4s ease-out, opacity 0.3s ease-out;
+        }
+        .card-pass {
+            transform: translateX(-120%) rotate(-10deg);
+            opacity: 0;
+        }
+        .card-vybe {
+            transform: translateX(120%) rotate(10deg);
+            opacity: 0;
+        }
+
+        /* Bottom sheet animations */
+        #ai-sheet {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #ai-backdrop {
+            transition: opacity 0.3s ease;
+        }
+
+        /* Toast animation */
+        #toast {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+            transform: translateY(-150%);
+            opacity: 0;
+        }
+        #toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-900 flex justify-center items-center p-0 md:p-4 font-sans text-gray-900 overflow-hidden">
+
+    <!-- Mobile Device Container Constraint -->
+    <div class="w-full max-w-md h-[100dvh] md:h-[850px] bg-gray-50 md:rounded-[2rem] shadow-2xl relative flex flex-col overflow-hidden border-x md:border-y border-gray-200">
+        
+        <!-- Top Toast Notification -->
+        <div id="toast" class="absolute top-4 left-4 right-4 z-50 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3">
+            <i data-lucide="bell" class="text-teal-400 w-5 h-5"></i>
+            <div>
+                <p class="text-sm font-semibold">New Message</p>
+                <p class="text-xs text-gray-300">Omar liked your profile!</p>
+            </div>
+        </div>
+
+        <!-- Top Header -->
+        <header class="bg-white px-5 py-4 flex justify-between items-center border-b border-gray-100 shrink-0 z-10">
+            <h1 class="text-2xl font-bold text-teal-700 tracking-tight">Vybe</h1>
+            <button onclick="showToast()" class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center relative active:scale-95 transition-transform">
+                <span class="sr-only">Notifications</span>
+                <div class="w-2.5 h-2.5 bg-red-500 rounded-full absolute top-2 right-2 ring-2 ring-white"></div>
+                <i data-lucide="message-circle" class="w-5 h-5 text-gray-600"></i>
+            </button>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto pb-24 pt-4 px-4 custom-scrollbar relative" id="main-content">
+            
+            <!-- VIEW: DISCOVER -->
+            <div id="view-discover" class="view-section block max-w-md mx-auto pb-8">
+                <div class="mb-5 px-1">
+                    <h2 class="text-xl font-bold text-gray-900">Your Compatibility Feed</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">Based on your lifestyle preferences</p>
+                </div>
+                
+                <div id="feed-container">
+                    <!-- Cards injected via JS -->
+                </div>
+
+                <div id="empty-state" class="hidden text-center py-12 px-4">
+                    <div class="w-16 h-16 bg-teal-50 rounded-full flex items-center justify-center mx-auto mb-4 text-teal-600">
+                        <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-1">You're all caught up!</h3>
+                    <p class="text-gray-500 text-sm">We'll notify you when new potential roommates match your criteria.</p>
+                </div>
+            </div>
+
+            <!-- VIEW: MESSAGES (Placeholder) -->
+            <div id="view-messages" class="view-section hidden h-full flex flex-col items-center justify-center text-center px-6">
+                <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-400">
+                    <i data-lucide="message-square" class="w-8 h-8"></i>
+                </div>
+                <h3 class="font-semibold text-gray-800 text-lg mb-1">Messages</h3>
+                <p class="text-sm text-gray-500">Your conversations with potential roommates will appear here.</p>
+            </div>
+
+            <!-- VIEW: LISTINGS (Placeholder) -->
+            <div id="view-listings" class="view-section hidden h-full flex flex-col items-center justify-center text-center px-6">
+                <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-400">
+                    <i data-lucide="map" class="w-8 h-8"></i>
+                </div>
+                <h3 class="font-semibold text-gray-800 text-lg mb-1">Listings</h3>
+                <p class="text-sm text-gray-500">Browse available rooms and apartments in your target areas.</p>
+            </div>
+
+            <!-- VIEW: PROFILE (Placeholder) -->
+            <div id="view-profile" class="view-section hidden h-full flex flex-col items-center justify-center text-center px-6">
+                <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-400">
+                    <i data-lucide="user-circle" class="w-8 h-8"></i>
+                </div>
+                <h3 class="font-semibold text-gray-800 text-lg mb-1">Your Profile</h3>
+                <p class="text-sm text-gray-500">Manage your lifestyle preferences, budget, and identity verification.</p>
+            </div>
+
+        </main>
+
+        <!-- Persistent AI Concierge FAB -->
+        <button 
+            onclick="toggleAISheet(true)"
+            class="absolute bottom-24 right-5 w-14 h-14 bg-teal-800 text-white rounded-full shadow-lg shadow-teal-900/20 flex items-center justify-center hover:bg-teal-900 active:scale-90 transition-all z-20 group"
+        >
+            <i data-lucide="sparkles" class="w-6 h-6 group-hover:animate-pulse"></i>
+        </button>
+
+        <!-- AI Concierge Bottom Sheet Overlay -->
+        <div id="ai-backdrop" class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm z-40 hidden opacity-0" onclick="toggleAISheet(false)"></div>
+        
+        <div id="ai-sheet" class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] z-50 transform translate-y-full flex flex-col h-[70%]">
+            <!-- Sheet Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white rounded-t-[2rem]">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-gray-900">Vybe Assistant</h3>
+                        <p class="text-xs text-teal-600 font-medium">Online</p>
+                    </div>
+                </div>
+                <button onclick="toggleAISheet(false)" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-500 active:bg-gray-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <!-- Chat Content -->
+            <div class="flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-4">
+                <!-- AI Message -->
+                <div class="flex gap-3 max-w-[85%]">
+                    <div class="w-8 h-8 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-white border border-gray-100 p-4 rounded-2xl rounded-tl-sm shadow-sm text-sm text-gray-700 leading-relaxed">
+                        Hi there! I'm your AI Concierge. I can help you refine your matching criteria, write a better bio, or help mediate a conversation. What's on your mind?
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Replies -->
+            <div class="p-4 bg-white border-t border-gray-100 shrink-0">
+                <div class="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
+                    <button class="shrink-0 bg-teal-50 text-teal-700 border border-teal-100 px-4 py-2 rounded-full text-sm font-medium active:bg-teal-100 transition-colors">
+                        Refine my budget
+                    </button>
+                    <button class="shrink-0 bg-gray-50 text-gray-700 border border-gray-200 px-4 py-2 rounded-full text-sm font-medium active:bg-gray-100 transition-colors">
+                        Help with my bio
+                    </button>
+                    <button class="shrink-0 bg-gray-50 text-gray-700 border border-gray-200 px-4 py-2 rounded-full text-sm font-medium active:bg-gray-100 transition-colors">
+                        Safety tips
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <nav class="absolute bottom-0 w-full bg-white border-t border-gray-100 z-30 pb-safe">
+            <div class="flex justify-around items-center h-16 md:h-20 px-2">
+                <button onclick="switchTab('discover')" class="nav-btn flex flex-col items-center justify-center w-16 h-full space-y-1 transition-colors text-teal-600" data-target="discover">
+                    <i data-lucide="home" class="w-6 h-6 stroke-[2.5px]"></i>
+                    <span class="text-[10px] font-medium">Discover</span>
+                </button>
+                <button onclick="switchTab('messages')" class="nav-btn flex flex-col items-center justify-center w-16 h-full space-y-1 transition-colors text-gray-400 hover:text-gray-600" data-target="messages">
+                    <i data-lucide="message-circle" class="w-6 h-6 stroke-2"></i>
+                    <span class="text-[10px] font-medium">Messages</span>
+                </button>
+                <button onclick="switchTab('listings')" class="nav-btn flex flex-col items-center justify-center w-16 h-full space-y-1 transition-colors text-gray-400 hover:text-gray-600" data-target="listings">
+                    <i data-lucide="map-pin" class="w-6 h-6 stroke-2"></i>
+                    <span class="text-[10px] font-medium">Listings</span>
+                </button>
+                <button onclick="switchTab('profile')" class="nav-btn flex flex-col items-center justify-center w-16 h-full space-y-1 transition-colors text-gray-400 hover:text-gray-600" data-target="profile">
+                    <i data-lucide="user" class="w-6 h-6 stroke-2"></i>
+                    <span class="text-[10px] font-medium">Profile</span>
+                </button>
+            </div>
+        </nav>
+
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- MOCK DATA ---
+        let activeProfiles = [
+            {
+                id: 'p1',
+                name: 'Priya',
+                age: 25,
+                role: 'Software Engineer',
+                location: 'Downtown & Westside',
+                budget: '$1,200 - $1,500/mo',
+                compatibility: 94,
+                verified: true,
+                reputation: 'Excellent',
+                image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=600',
+                bio: 'Looking for a tidy, communicative roommate to apartment hunt with. I work hybrid, love cooking on weekends, and prefer a quiet space after 10 PM.',
+                tags: ['Early Bird', 'Very Clean', 'Vegetarian']
+            },
+            {
+                id: 'p2',
+                name: 'Omar',
+                age: 28,
+                role: 'Master\'s Student',
+                location: 'Has an apartment in Northgate',
+                budget: '$1,100/mo (Your Share)',
+                compatibility: 88,
+                verified: true,
+                reputation: 'Solid',
+                image: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=600',
+                bio: 'I have a 2BR/2BA and am looking to fill the second room. Im pretty social, enjoy hosting game nights once a month, but respect personal space.',
+                tags: ['Night Owl', 'Social', 'Pet Friendly']
+            },
+            {
+                id: 'p3',
+                name: 'Fatima',
+                age: 24,
+                role: 'UX Designer',
+                location: 'Open to anywhere near transit',
+                budget: '$1,000 - $1,300/mo',
+                compatibility: 82,
+                verified: true,
+                reputation: 'Excellent',
+                image: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=600',
+                bio: 'Introverted but friendly! I spend a lot of time at cafes working or reading. Looking for a peaceful, aesthetically pleasing home vibe.',
+                tags: ['Introvert', 'Neat', 'Non-Smoker']
+            }
+        ];
+
+        // --- RENDER LOGIC ---
+        function renderProfiles() {
+            const container = document.getElementById('feed-container');
+            const emptyState = document.getElementById('empty-state');
+            
+            if (activeProfiles.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            container.innerHTML = activeProfiles.map(profile => `
+                <div id="card-${profile.id}" class="profile-card bg-white rounded-[1.5rem] shadow-sm border border-gray-100 overflow-hidden mb-6">
+                    <!-- Image & Header -->
+                    <div class="relative h-[300px] bg-gray-200">
+                        <img src="${profile.image}" alt="${profile.name}" class="w-full h-full object-cover"/>
+                        <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full text-sm font-semibold text-teal-700 flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            ${profile.compatibility}% Match
+                        </div>
+                        <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5 pt-20">
+                            <h2 class="text-3xl font-bold text-white flex items-end gap-2 drop-shadow-md">
+                                ${profile.name}, ${profile.age}
+                            </h2>
+                            <p class="text-white/90 font-medium text-sm mt-1">${profile.role}</p>
+                        </div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="p-5">
+                        <!-- Badges -->
+                        <div class="flex flex-wrap gap-2 mb-5">
+                            ${profile.verified ? `
+                                <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-blue-50 text-blue-700 border-blue-200 text-xs font-semibold">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-blue-600"></i> Identity Verified
+                                </div>
+                            ` : ''}
+                            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 text-xs font-semibold">
+                                <i data-lucide="star" class="w-3.5 h-3.5 text-amber-500 fill-amber-500"></i> Reputation: ${profile.reputation}
+                            </div>
+                        </div>
+
+                        <!-- Logistics -->
+                        <div class="space-y-3 mb-5 bg-gray-50 p-4 rounded-xl">
+                            <div class="flex items-start gap-3 text-gray-700 text-sm">
+                                <i data-lucide="map-pin" class="mt-0.5 shrink-0 text-gray-400 w-4 h-4"></i>
+                                <span class="font-medium">${profile.location}</span>
+                            </div>
+                            <div class="flex items-start gap-3 text-gray-700 text-sm">
+                                <i data-lucide="wallet" class="mt-0.5 shrink-0 text-teal-600 w-4 h-4"></i>
+                                <span><span class="font-medium">Budget:</span> ${profile.budget}</span>
+                            </div>
+                        </div>
+
+                        <!-- Bio -->
+                        <p class="text-gray-600 text-sm leading-relaxed mb-5">
+                            "${profile.bio}"
+                        </p>
+
+                        <!-- Tags -->
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            ${profile.tags.map(tag => `
+                                <span class="bg-gray-100 text-gray-600 px-3 py-1.5 rounded-lg text-xs font-medium">
+                                    ${tag}
+                                </span>
+                            `).join('')}
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex gap-3 mt-2">
+                            <button onclick="handleAction('${profile.id}', 'pass')" class="flex-1 py-3.5 rounded-xl border-2 border-gray-100 text-gray-500 font-bold flex justify-center items-center gap-2 active:bg-gray-50 transition-colors">
+                                <i data-lucide="x" class="w-5 h-5"></i> Pass
+                            </button>
+                            <button onclick="handleAction('${profile.id}', 'vybe')" class="flex-1 py-3.5 rounded-xl bg-teal-600 text-white font-bold flex justify-center items-center gap-2 active:bg-teal-700 shadow-md shadow-teal-600/20 transition-all">
+                                <i data-lucide="heart" class="w-5 h-5"></i> Vybe
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Re-initialize icons for newly injected HTML
+            lucide.createIcons();
+        }
+
+        // --- INTERACTION LOGIC ---
+
+        // Handle Pass or Vybe clicks
+        function handleAction(id, action) {
+            const card = document.getElementById(`card-${id}`);
+            
+            // Apply animation class
+            if (action === 'pass') {
+                card.classList.add('card-pass');
+            } else {
+                card.classList.add('card-vybe');
+            }
+
+            // Remove from array and DOM after animation completes
+            setTimeout(() => {
+                activeProfiles = activeProfiles.filter(p => p.id !== id);
+                renderProfiles();
+            }, 300); // matches CSS transition duration
+        }
+
+        // Handle Tab Switching
+        function switchTab(targetId) {
+            // Hide all views
+            document.querySelectorAll('.view-section').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+            
+            // Show target view
+            document.getElementById(`view-${targetId}`).classList.remove('hidden');
+            document.getElementById(`view-${targetId}`).classList.add('block');
+
+            // Update nav button styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const icon = btn.querySelector('i');
+                if (btn.dataset.target === targetId) {
+                    btn.classList.add('text-teal-600');
+                    btn.classList.remove('text-gray-400');
+                    icon.classList.add('stroke-[2.5px]');
+                    icon.classList.remove('stroke-2');
+                } else {
+                    btn.classList.remove('text-teal-600');
+                    btn.classList.add('text-gray-400');
+                    icon.classList.remove('stroke-[2.5px]');
+                    icon.classList.add('stroke-2');
+                }
+            });
+        }
+
+        // Handle AI Sheet Toggle
+        function toggleAISheet(show) {
+            const backdrop = document.getElementById('ai-backdrop');
+            const sheet = document.getElementById('ai-sheet');
+            
+            if (show) {
+                backdrop.classList.remove('hidden');
+                // Small delay to allow display:block to apply before animating opacity
+                setTimeout(() => {
+                    backdrop.classList.remove('opacity-0');
+                    sheet.classList.remove('translate-y-full');
+                }, 10);
+            } else {
+                backdrop.classList.add('opacity-0');
+                sheet.classList.add('translate-y-full');
+                setTimeout(() => {
+                    backdrop.classList.add('hidden');
+                }, 300); // matches CSS transition
+            }
+        }
+
+        // Handle Toast Notification
+        let toastTimeout;
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.classList.add('show');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderProfiles();
+            lucide.createIcons();
+        });
+
+    </script>
+</body>
+</html>
